@@ -1,0 +1,31 @@
+# Local development: Postgres + API. Run from the repo root: docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: orchidia
+      POSTGRES_PASSWORD: orchidia
+      POSTGRES_DB: orchidia
+    ports: ["5432:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orchidia"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: ./Backend
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgres://orchidia:orchidia@db:5432/orchidia?sslmode=disable
+      AUTO_MIGRATE: "true"
+      JWT_SECRET: dev-only-secret-dev-only-secret-dev-only
+      CORS_ORIGINS: http://localhost:5173,http://localhost:8081
+      MAIL_PROVIDER: console
+    volumes: ["./DB/migrations:/migrations:ro"]
+    ports: ["8080:8080"]
+
+volumes:
+  dbdata:

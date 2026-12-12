@@ -1,99 +1,88 @@
-# Orchidia resort management system
+# Orchidia
 
-A management system for Orchidia, a tourist village on Egypt's North Coast. It handles who gets through the gates, the yearly maintenance fees, and the village's maintenance work, with Arabic as the main language.
+A resort management system for a tourist village. It covers gate access with QR passes, residents and their units, yearly fee payments and maintenance records. The interface is Arabic first, with English as an option.
 
-It has three parts:
+The project has three parts:
 
-- **Admin portal** (web): for the village office. Units, owners, cars, gate activity, tenants, fees, maintenance and reports.
-- **Mobile app** (Android and iOS): residents show a QR pass at the gate, invite guests and pay their fees. Gate guards use the same app to scan passes.
-- **API** (Go and PostgreSQL): the server both apps talk to.
+- **API**: Go with PostgreSQL
+- **Admin portal**: React (Vite), for the village office
+- **Mobile app**: React Native (Expo), for residents and gate guards
 
-## Repositories
+## Features
 
-This repo holds the shared files. Each part lives in its own repo inside it:
+- **Units and residents:** units, owners, family members and registered cars, with search by unit number, name, email or plate.
+- **QR gate passes:** each pass is signed by the server and expires after 60 seconds. The app fetches a new one automatically, so screenshots stop working.
+- **Guest invitations:** a resident creates an invitation for set dates and shares a link. The guest shows the QR on that page.
+- **Guard scanner:** guards scan with the phone camera at an entry or exit gate and see a full-screen allowed or refused result with the reason. Manual entry is there for people without a code, and every scan is logged.
+- **Live gate log:** the portal shows every scan as it happens and who is inside right now.
+- **Tenants:** passes that only work between the rental dates.
+- **Fees:** yearly invoices, automatic late fines, online payment through Paymob, manual cash and bank transfer entry, and printable receipts.
+- **Maintenance:** jobs with costs and attached documents (PDF or images).
+- **Reports:** income and expenses by month and category, with CSV exports that open in Excel.
+- **Sign-in:** staff use a username and password. Residents get a 6-digit code by email. Access uses JWTs that rotate with refresh tokens, and permissions are checked per role.
+- **Settings:** the fee amount, deadline, fine percentage and invitation rules are all editable in the portal.
 
-| Folder | Repo | What's in it |
-| --- | --- | --- |
-| `Backend/` | Global-Backend-Service-for-Orchidia | Go API |
-| `DB/` | Global-DataBase-Service-for-Orchidia | PostgreSQL migrations |
-| `Web front/` | Global-Web-Frontend-Service-for-Orchidia | React admin portal (plain JavaScript) |
-| `Mobile front/` | Global-Mobile-Frontend-Service-for-Orchidia | Expo (React Native) app (plain JavaScript) |
+## Project structure
 
-Each folder has its own README with setup details, commands and the API reference.
+Each part is its own repository, included here as a folder:
 
-## Run it on your PC
+```
+Backend/        Go API: cmd/orchidia, internal/{api,auth,db,mail,paymob,...}
+DB/             SQL migrations (golang-migrate)
+Web front/      React admin portal
+Mobile front/   Expo app
+```
 
-There are two ways. Both start the database, the API, the admin portal and a browser preview of the mobile app, and load demo data.
+Each folder has its own README with setup steps, commands and, for the backend, the full API reference.
 
-**With the tools installed on your PC** (Go, Node.js and PostgreSQL):
+## Running locally
 
-1. Double-click `start-local.bat`.
-2. The first time, type the password of your `postgres` user when asked. It's used once to create the `orchidia` database and isn't saved.
-3. Three windows open (API, admin portal, mobile preview), then your browser.
-4. To stop, close the three Orchidia windows.
+### Option 1: tools installed on the machine
 
-**With Docker Desktop** (nothing else needed):
+You need Go 1.26+, Node.js 22+ and PostgreSQL 16.
 
-1. Double-click `start.bat`. The first run takes a few minutes.
-2. To stop, double-click `stop.bat`.
+Double-click `start-local.bat` on Windows. On the first run it asks for the `postgres` password once, to create an `orchidia` database. It then runs the migrations, loads demo data, and opens three windows: the API, the portal and the mobile preview. Close those windows to stop.
 
-Then open:
+### Option 2: Docker
 
-- Admin portal: http://localhost:5173
-- Mobile app preview: http://localhost:8081
-- API health check: http://localhost:8080/api/v1/health
+```bash
+docker compose up -d --build
+```
 
-## Demo logins
+On Windows you can use `start.bat` and `stop.bat` instead.
 
-| Who | Where | Sign in with |
-| --- | --- | --- |
-| System admin | Admin portal | `admin` / `orchidia-demo-123` |
-| Office admin | Admin portal | `office` / `office-demo-123` |
-| Accountant | Admin portal | `accountant` / `accountant-demo-123` |
-| Gate 1 guard (entry) | Mobile app, "دخول أمن البوابة" | `gate1` / `gate1-demo-123` |
-| Gate 2 guard (exit) | Mobile app, "دخول أمن البوابة" | `gate2` / `gate2-demo-123` |
-| Residents | Mobile app | `khaled@example.com`, `omar@example.com`, `mona@example.com` |
-| Tenant | Mobile app | `sameh@example.com` |
+### Addresses
 
-Residents sign in with a 6-digit code sent by email. Locally no email is sent: double-click `show-codes.bat` to see the codes.
+| Service | URL |
+| --- | --- |
+| Admin portal | http://localhost:5173 |
+| Mobile app (browser preview) | http://localhost:8081 |
+| API | http://localhost:8080/api/v1/health |
 
-These logins are for local previews only. The demo data is never loaded in production.
+To run the mobile app on a phone, see `Mobile front/README.md`. It uses Expo Go. The camera scanner only works on a real device.
 
-## What it does
+## Demo accounts
 
-**Gate access**
+The demo data includes:
 
-- Residents and tenants show a QR pass from the app. It renews every minute, so a screenshot stops working quickly.
-- Residents invite guests and share a link. The guest shows the QR on that page.
-- Guards scan at Gate 1 (entry) or Gate 2 (exit) and see a full green or red screen with the reason.
-- If someone can't show a code, the guard looks them up by name, phone or plate and logs them through with a reason.
-- The office sees a live gate log and who is inside right now.
+| Role | Login |
+| --- | --- |
+| Admin (portal) | `admin` / `orchidia-demo-123` |
+| Accountant (portal) | `accountant` / `accountant-demo-123` |
+| Guard, entry gate (app) | `gate1` / `gate1-demo-123` |
+| Guard, exit gate (app) | `gate2` / `gate2-demo-123` |
+| Residents (app) | `khaled@example.com`, `omar@example.com`, `mona@example.com` |
+| Tenant (app) | `sameh@example.com` |
 
-**Fees**
+Locally, sign-in emails are printed to the API log instead of being sent. Run `show-codes.bat` to see the codes.
 
-- The office issues each year's invoices with one button. Late fines are added from the settings.
-- Owners pay in the app through Paymob. The office records cash and bank transfers.
-- Every payment gets a numbered receipt that can be printed.
-- An optional setting stops owners with overdue fees at the gate.
+## Configuration
 
-**Maintenance and reports**
+The backend reads environment variables; `Backend/.env.example` lists them all. The main ones:
 
-- The office logs maintenance jobs with costs and scanned documents.
-- Reports show the year's income and spending by month and category.
-- The payments and maintenance registers download as files that open in Excel.
-
-**Settings**
-
-The fee amount, payment deadline, late fine, invitation rules and the gate rule for unpaid owners are all set in the portal's Settings page, not in the code.
-
-## Before going live
-
-- **Email:** set up an SMTP account so sign-in codes are actually sent (see `Backend/.env.example`).
-- **Paymob:** add the Paymob keys. Until then, a test checkout page stands in during development and no real money moves.
-- **Server:** we host the API and the portal on our own server and domain. The village only uses the apps with the accounts we give them.
-- **Mobile app:** build it with Expo (EAS) and publish to the Play Store and App Store. The guard scanner needs a real phone camera.
-
-The full build plan, including what's still open, is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+- `DATABASE_URL`, `JWT_SECRET`
+- `MAIL_PROVIDER=smtp` with the `SMTP_*` settings, to send real emails
+- `PAYMOB_*` keys for online payments. Without them, development mode uses a built-in test checkout page.
 
 ## Tests
 
@@ -104,4 +93,8 @@ cd Backend
 TEST_DATABASE_URL=postgres://orchidia:orchidia@localhost:5432/orchidia_test?sslmode=disable go test -p 1 ./...
 ```
 
-Use a database you don't need: the tests wipe it.
+Point it at a throwaway database, because the tests reset the schema.
+
+## Tech stack
+
+Go, chi, pgx, golang-migrate, PostgreSQL, React 19, Vite, React Router, React Native, Expo, React Navigation, expo-camera.

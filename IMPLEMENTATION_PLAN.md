@@ -8,13 +8,25 @@ This is the build plan for the development plan doc. It covers repo layout, conv
 | --- | --- | --- |
 | `DB/` | Global-DataBase-Service-for-Orchidia | PostgreSQL migrations (`migrations/NNNNNN_name.up.sql` / `.down.sql`) and seed scripts |
 | `Backend/` | Global-Backend-Service-for-Orchidia | Go API (`/api/v1`), migration runner, admin CLI |
-| `Web front/` | Global-Web-Frontend-Service-for-Orchidia | React + Vite + TypeScript admin portal and the public guest-pass page |
-| `Mobile front/` | Global-Mobile-Frontend-Service-for-Orchidia | Expo (React Native) + TypeScript app for residents, plus a guard mode |
+| `Web front/` | Global-Web-Frontend-Service-for-Orchidia | React + Vite admin portal (JavaScript) and the public guest-pass page |
+| `Mobile front/` | Global-Mobile-Frontend-Service-for-Orchidia | Expo (React Native) app (JavaScript) for residents, plus a guard mode |
 
 The root repo holds this plan and `docker-compose.yml`, which runs Postgres and the API for local development.
 
+## Local preview
+
+Two launchers in the root folder start the database, the API, the admin portal (http://localhost:5173) and a browser preview of the mobile app (http://localhost:8081), and load demo data:
+
+- `start-local.bat` uses the Go, Node.js and PostgreSQL installed on the PC. On the first run it asks once for the `postgres` password to create the `orchidia` database. Close its three windows to stop.
+- `start.bat` runs everything in Docker; Docker Desktop is the only requirement. `stop.bat` stops it.
+
+- Demo logins: `admin` / `orchidia-demo-123` (all others are printed by `start.bat`).
+- Residents to try in the app: `khaled@example.com`, `mohamed@example.com`, `laila@example.com`.
+- `show-codes.bat` prints email sign-in codes, and `stop.bat` stops everything.
+
 ## Conventions
 
+- **Languages:** Go for the backend, PostgreSQL for data, React (plain JavaScript, `.jsx`/`.js`, no TypeScript) for both front ends.
 - **Money** is stored as integer piasters (`BIGINT`). EGP 15,000 is `1500000`.
 - **Times** are `TIMESTAMPTZ` in UTC. The UI shows Africa/Cairo time.
 - **IDs** are UUIDs (`gen_random_uuid()`).
@@ -59,8 +71,8 @@ The root repo holds this plan and `docker-compose.yml`, which runs Postgres and 
 - [x] Backend: role middleware, `/settings` (read for everyone signed in, write for `super_admin`), `/staff` management
 - [x] Backend: CLI `orchidia create-admin`, Dockerfile, integration tests against a real Postgres
 - [x] Root: `docker-compose.yml` with Postgres 16 and the API
-- [x] Web: Vite + React + TS, router, Arabic RTL layout, i18n, staff login, token refresh, dashboard shell, settings page
-- [x] Mobile: Expo + TS, navigation, email code login (email, then code), secure token storage, API client, home placeholder
+- [x] Web: Vite + React, router, Arabic RTL layout, i18n, staff login, token refresh, dashboard shell, settings page
+- [x] Mobile: Expo, navigation, email code login (email, then code), secure token storage, API client, home placeholder
 - [x] Resident sign-in switched from SMS to email codes
 - **Done when:** an admin signs in on the web and a resident signs in on the phone against the staging API.
 
@@ -74,30 +86,32 @@ The root repo holds this plan and `docker-compose.yml`, which runs Postgres and 
 
 ### Phase 3: QR access (weeks 5 to 7)
 
-- [ ] DB 000003: `gates` (seeded with Gate 1 entry and Gate 2 exit), `passes`, `scans`, `tenancies`, `invitations`
-- [ ] Backend: pass issuing. Resident passes use a per-pass TOTP secret (30 s step, ±1 window). Printed and guest passes use a random 128-bit token ID.
-- [ ] Backend: QR payload `ORK1.<passId>.<code>` signed with HMAC-SHA256 and the server key
-- [ ] Backend: `POST /scans` validates the signature, time window, revocation, holder status and the settings rules (for example, unpaid owners). It returns allow or deny with a reason and logs every scan with its gate direction.
-- [ ] Backend: tenancies (dates, unit) and invitations (host, guest, dates, price from settings), plus revocation
-- [ ] Mobile: "My pass" screen (full brightness, auto-refresh, photo), invitation create and share (WhatsApp link)
-- [ ] Mobile: guard mode with a camera scanner, a big green, amber or red result screen, a confirm button, and manual lookup as a fallback
-- [ ] Web: live scan log (polling every 5 s), who is inside now, tenants, invitations, revoke buttons, and the public guest-pass page
-- **Done when:** a pilot week runs with real guards at both gates.
+- [x] DB 000003: `gates` (Gate 1 entry, Gate 2 exit), `scans`, `tenancies`, `invitations` (resident passes are signed tokens, so they need no table)
+- [x] Backend: resident and tenant passes are server-signed tokens that expire after 60 s; the app fetches a fresh one every 45 s. Guest passes carry a random 256-bit token stored hashed.
+- [x] Backend: QR payloads `ORK1.R.<user>.<expiry>.<HMAC-SHA256>` (residents, tenants) and `ORK1.G.<token>` (guests)
+- [x] Backend: `POST /scans` validates the signature, time window, revocation, holder status and the settings rules (for example, unpaid owners). It returns allow or deny with a reason and logs every scan with its gate direction.
+- [x] Backend: tenancies (dates, unit) and invitations (host, guest, dates, price from settings), plus revocation
+- [x] Mobile: "My pass" QR on the home screen with auto-refresh; invitation create and share (any app: WhatsApp, SMS...)
+- [ ] Mobile: raise screen brightness while the pass is shown; resident photo on the pass
+- [x] Mobile: guard mode with gate choice, camera scanner, full-screen green or red result with the reason, and manual lookup with a required note
+- [ ] Guest invitations: collect the invitation price (setting exists, payment not wired yet)
+- [x] Web: live scan log (polling every 5 s), who is inside now, tenants, invitations, revoke buttons, and the public guest-pass page
+- **Done when:** a pilot week runs with real guards at both gates (needs the app on the guards' phones).
 
 ### Phase 4: Payments (weeks 8 to 9)
 
-- [ ] DB 000004: `invoices`, `payments`
-- [ ] Backend: yearly invoice generation from settings, a penalty job after the deadline, and Paymob intention API + webhook (HMAC verified, idempotent)
-- [ ] Backend: PDF receipts with the village stamp, and a manual payment entry for bank transfers
-- [ ] Mobile: "My dues" screen, Paymob checkout in a web view, receipts
-- [ ] Web: invoices, payments, unpaid list, manual entry
+- [x] DB 000003 (same migration): `invoices`, `payments`, receipt number sequence
+- [x] Backend: yearly invoice generation from settings, a penalty job after the deadline, and Paymob intention API + webhook (HMAC verified, idempotent)
+- [x] Backend: receipts (printable page in the portal), manual entry for cash and bank transfers, optional fine waiver; a development-only test checkout until Paymob keys are set
+- [x] Mobile: "My dues" screen, Paymob checkout in a web view, receipts
+- [x] Web: invoices, payments, unpaid list, manual entry
 - **Done when:** a payment runs end to end in the Paymob sandbox, then live.
 
 ### Phase 5: Accounting and maintenance (week 10)
 
-- [ ] DB 000005: `ledger_entries`, `maintenance_jobs`, `attachments`
-- [ ] Backend: a ledger entry is posted automatically for every payment and every maintenance job; printable registers; yearly budget report; uploads to S3-compatible storage
-- [ ] Web: maintenance log with uploads, reports, PDF and Excel export
+- [x] DB 000003 (same migration): `maintenance_jobs`, `attachments`; reports are computed from payments and jobs, so no separate ledger table
+- [x] Backend: yearly budget report (income vs expenses by month and category), payments and maintenance registers as Excel-ready CSV, document uploads (PDF/JPEG/PNG/WebP, 10 MB) stored on disk
+- [x] Web: maintenance log with uploads, reports page with chart and register downloads
 - **Done when:** the accountant approves the register format.
 
 ### Phase 6: Hardening and launch (week 11)

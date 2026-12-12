@@ -1,4 +1,7 @@
-# Local development: Postgres + API. Run from the repo root: docker compose up --build
+# Local preview of the whole system. From this folder: docker compose up -d --build
+#   Admin portal:        http://localhost:5173
+#   Mobile app preview:  http://localhost:8081
+#   API:                 http://localhost:8080/api/v1/health
 services:
   db:
     image: postgres:16-alpine
@@ -6,26 +9,50 @@ services:
       POSTGRES_USER: orchidia
       POSTGRES_PASSWORD: orchidia
       POSTGRES_DB: orchidia
-    ports: ["5432:5432"]
     volumes: [dbdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U orchidia"]
       interval: 3s
       retries: 20
 
-  api:
+  # Applies migrations and adds demo logins and sample units, then exits.
+  seed:
     build: ./Backend
+    command: ["seed-demo"]
     depends_on:
       db: { condition: service_healthy }
-    environment:
+    environment: &api-env
       APP_ENV: development
       DATABASE_URL: postgres://orchidia:orchidia@db:5432/orchidia?sslmode=disable
-      AUTO_MIGRATE: "true"
       JWT_SECRET: dev-only-secret-dev-only-secret-dev-only
       CORS_ORIGINS: http://localhost:5173,http://localhost:8081
       MAIL_PROVIDER: console
+      WEB_URL: http://localhost:5173
+      UPLOAD_DIR: /data/uploads
     volumes: ["./DB/migrations:/migrations:ro"]
+
+  api:
+    build: ./Backend
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    environment: *api-env
+    volumes: ["./DB/migrations:/migrations:ro", "uploads:/data/uploads"]
     ports: ["8080:8080"]
+
+  web:
+    build:
+      context: ./Web front
+      dockerfile: Dockerfile.dev
+    depends_on: [api]
+    ports: ["5173:5173"]
+
+  mobile-web:
+    build:
+      context: ./Mobile front
+      dockerfile: Dockerfile.webpreview
+    depends_on: [api]
+    ports: ["8081:8081"]
 
 volumes:
   dbdata:
+  uploads:
